@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Neon Chess</title>
+
+<style>
+:root {
+  --light: #f0d9b5;
+  --dark: #b58863;
+  --bg: #0b0b12;
+  --neon: #00ffff;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+/* ===== FULLSCREEN MENU ===== */
+.menu-screen {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at top, #111 0%, #000 60%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  z-index: 10;
+  transition: opacity 0.6s ease;
+}
+
+.menu-screen.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ===== NEON TITLE ===== */
+.title {
+  font-size: 96px;
+  font-weight: 900;
+  letter-spacing: 8px;
+  background: linear-gradient(
+    90deg,
+    #ff004c,
+    #ff8c00,
+    #ffe600,
+    #00ff9c,
+    #00c3ff,
+    #7a00ff,
+    #ff00c8
+  );
+  background-size: 400%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: rainbow 6s linear infinite;
+  margin-bottom: 40px;
+}
+
+@keyframes rainbow {
+  0% { background-position: 0% }
+  100% { background-position: 400% }
+}
+
+.menu-btn {
+  padding: 16px 48px;
+  font-size: 20px;
+  background: transparent;
+  border: 2px solid white;
+  color: white;
+  border-radius: 50px;
+  cursor: pointer;
+}
+
+.menu-btn:hover {
+  background: white;
+  color: black;
+  box-shadow: 0 0 20px white;
+}
+
+/* ===== GAME ===== */
+.game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 20px;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.game.visible { opacity: 1; }
+
+.controls {
+  margin-bottom: 10px;
+}
+
+.controls button {
+  margin: 0 6px;
+  padding: 6px 18px;
+  border-radius: 20px;
+  border: none;
+  cursor: pointer;
+}
+
+.controls .menu-return {
+  border: 1px solid #ff004c;
+  background: transparent;
+  color: #ff004c;
+}
+
+.controls .menu-return:hover {
+  background: #ff004c;
+  color: black;
+  box-shadow: 0 0 15px #ff004c;
+}
+
+.status {
+  margin-bottom: 10px;
+}
+
+/* ===== BOARD ===== */
+.board {
+  display: grid;
+  grid-template-columns: repeat(8, 70px);
+  grid-template-rows: repeat(8, 70px);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+}
+
+.square {
+  width: 70px;
+  height: 70px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 42px;
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.light { background: var(--light); }
+.dark  { background: var(--dark); }
+
+.square:hover { filter: brightness(1.1); }
+
+.selected {
+  box-shadow: inset 0 0 0 4px var(--neon);
+}
+</style>
+</head>
+
+<body>
+
+<!-- MENU -->
+<div class="menu-screen" id="menu">
+  <div class="title">CHESS</div>
+  <button class="menu-btn" onclick="startGame()">Play</button>
+</div>
+
+<!-- GAME -->
+<div class="game" id="game">
+  <div class="controls">
+    <button onclick="resetGame()">Restart</button>
+    <button onclick="flipBoard()">Flip Board</button>
+    <button class="menu-return" onclick="backToMenu()">Menu</button>
+  </div>
+  <div class="status" id="status">White to move</div>
+  <div class="board" id="board"></div>
+</div>
+
+<script>
+const boardEl = document.getElementById("board");
+const statusEl = document.getElementById("status");
+const menuEl = document.getElementById("menu");
+const gameEl = document.getElementById("game");
+
+const pieces = {
+  r:"♜", n:"♞", b:"♝", q:"♛", k:"♚", p:"♟",
+  R:"♖", N:"♘", B:"♗", Q:"♕", K:"♔", P:"♙"
+};
+
+const startPosition = [
+  "rnbqkbnr",
+  "pppppppp",
+  "........",
+  "........",
+  "........",
+  "........",
+  "PPPPPPPP",
+  "RNBQKBNR"
+];
+
+let board = [];
+let selected = null;
+let turn = "white";
+let flipped = false;
+
+function startGame() {
+  menuEl.classList.add("hidden");
+  gameEl.classList.add("visible");
+  resetGame();
+}
+
+function backToMenu() {
+  gameEl.classList.remove("visible");
+  menuEl.classList.remove("hidden");
+  boardEl.innerHTML = "";
+  selected = null;
+}
+
+function resetGame() {
+  board = [...startPosition];
+  turn = "white";
+  selected = null;
+  drawBoard();
+  updateStatus();
+}
+
+function flipBoard() {
+  flipped = !flipped;
+  drawBoard();
+}
+
+function drawBoard() {
+  boardEl.innerHTML = "";
+  let rows = flipped ? [...board].reverse() : board;
+
+  rows.forEach((row, r) => {
+    [...row].forEach((p, c) => {
+      const realR = flipped ? 7 - r : r;
+      const realC = flipped ? 7 - c : c;
+      const sq = document.createElement("div");
+      sq.className = "square " + ((realR + realC) % 2 ? "dark" : "light");
+      if (p !== ".") sq.textContent = pieces[p];
+      sq.onclick = () => clickSquare(realR, realC, sq);
+      boardEl.appendChild(sq);
+    });
+  });
+}
+
+function clickSquare(r, c, sq) {
+  const piece = board[r][c];
+  if (selected) {
+    movePiece(selected.r, selected.c, r, c);
+    selected = null;
+    drawBoard();
+  } else if (piece !== "." && isCorrectTurn(piece)) {
+    selected = { r, c };
+    sq.classList.add("selected");
+  }
+}
+
+function movePiece(sr, sc, r, c) {
+  board[r] = board[r].substring(0,c) + board[sr][sc] + board[r].substring(c+1);
+  board[sr] = board[sr].substring(0,sc) + "." + board[sr].substring(sc+1);
+  turn = turn === "white" ? "black" : "white";
+  updateStatus();
+}
+
+function isCorrectTurn(p) {
+  return (turn === "white" && p === p.toUpperCase()) ||
+         (turn === "black" && p === p.toLowerCase());
+}
+
+function updateStatus() {
+  statusEl.textContent = turn === "white" ? "White to move" : "Black to move";
+}
+</script>
+
+</body>
+</html>
